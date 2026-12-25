@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tô Màu Ngày Mai – Generali VITA Sức Khỏe Như Ý</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page-backdrop" aria-hidden="true"></div>
+
+  <main id="game-shell" class="game-shell">
+    <!-- Lớp nền Canvas 2D thuần (0 phụ thuộc CDN, vẽ trực tiếp map 3D chibi & sprite Geni 12 frame) -->
+    <div id="phaser-container" class="phaser-container" aria-label="Khu vực trò chơi Tô Màu Ngày Mai">
+      <canvas id="runner-canvas" class="runner-canvas"></canvas>
+      <!-- Lớp sprite sheet Geni 12 frame chibi mới (RUN / JUMP / HIT) đồng bộ 60fps với physics Canvas -->
+      <div id="geni-runner-layer" class="geni-runner-layer hidden" aria-hidden="true">
+        <div id="geni-runner-shadow" class="geni-runner-shadow"></div>
+        <img id="geni-runner-sprite" src="assets/sprites_v3/run-1.png" alt="" class="geni-runner-sprite" draggable="false" />
+      </div>
+    </div>
+
+    <!-- Fallback thông báo nếu CDN Phaser chưa tải được -->
+    <div id="phaser-fallback" class="phaser-fallback hidden" role="status">
+      <p>Không thể tải bộ máy Phaser 3 từ CDN (kiểm tra kết nối Internet). Bạn vẫn có thể khám phá câu chuyện qua 8 trạm tương tác!</p>
+      <button type="button" class="btn-primary" id="btn-fallback-next-station">Tiến tới cổng trạm hiện tại →</button>
+    </div>
+
+    <!-- HUD cố định trên màn hình Runner (Scene 03) — theo prototype 16.jpg -->
+    <header id="runner-hud" class="runner-hud hidden" aria-label="Thanh thông tin hành trình">
+      <div class="hud-left">
+        <div class="hud-brand-chip">
+          <div id="hud-logo" class="hud-logo"></div>
+          <div class="hud-title-group">
+            <span class="hud-game-name">TÔ MÀU NGÀY MAI</span>
+            <span class="hud-game-sub">Vững vàng điểm tựa – Vẽ đời như ý</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="station-track-pill">
+          <span id="hud-station-label" class="hud-station-label">HÀNH TRÌNH: TRẠM 01/08</span>
+          <div id="hud-station-dots" class="hud-station-dots" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button type="button" class="icon-btn icon-btn-cream" id="btn-pause" aria-label="Tạm dừng trò chơi" title="Tạm dừng"></button>
+        <button type="button" class="icon-btn icon-btn-cream btn-bgm" id="btn-mute" aria-label="Bật hoặc tắt nhạc nền và âm thanh" title="Nhạc nền & Âm thanh"></button>
+      </div>
+    </header>
+
+    <!-- Đáy màn hình Runner: Hộp màu của Geni [0/8] (trái) & nút NHẢY (phải) -->
+    <div id="runner-controls" class="runner-controls hidden">
+      <div class="paint-box-hud" id="bag-hud" aria-label="Hộp màu của Geni">
+        <div class="paint-box-header">
+          <span class="paint-box-title">HỘP MÀU CỦA GENI:</span>
+          <strong id="bag-count" class="paint-box-count">[0/8]</strong>
+        </div>
+        <div id="bag-slots" class="bag-slots"></div>
+      </div>
+
+      <div class="runner-right-controls">
+        <div class="runner-tip" id="runner-tip">Nhấn <strong>Space</strong> hoặc chạm màn hình để nhảy</div>
+        <button type="button" class="btn-jump" id="btn-jump" aria-label="Nhảy vượt chướng ngại vật">
+          <span class="jump-arrow" aria-hidden="true">↑</span>
+          <span class="jump-text">NHẢY</span>
+          <span class="jump-sub">JUMP</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SCENE 01: MÀN HÌNH CHÀO (INTRO) — theo prototype 7.jpg -->
+    <section id="scene-intro" class="screen-overlay screen-intro" aria-label="Màn hình chào mừng">
+      <div class="top-bar-minimal intro-topbar">
+        <div id="intro-logo"></div>
+        <div class="top-bar-actions">
+          <button type="button" class="bgm-pill js-mute-toggle" aria-label="Bật hoặc tắt nhạc nền" title="Nhạc nền & Âm thanh"></button>
+          <button type="button" class="icon-btn icon-btn-cream" id="btn-intro-help" aria-label="Xem hướng dẫn cách chơi" title="Hướng dẫn">?</button>
+        </div>
+      </div>
+
+      <div class="intro-hero-layout">
+        <div class="intro-mascot-col">
+          <div id="intro-geni" class="intro-geni"></div>
+        </div>
+
+        <div class="intro-title-col">
+          <h1 class="game-title-hero">
+            <span class="title-line-gold">TÔ MÀU</span>
+            <span class="title-line-red">NGÀY MAI</span>
+          </h1>
+          <div class="ribbon-banner">Vững vàng điểm tựa – Vẽ đời như ý</div>
+          <p id="intro-copy" class="intro-copy-pill"></p>
+          <div class="intro-actions">
+            <button type="button" class="btn-primary btn-glossy btn-lg" id="btn-start-game">
+              <span class="btn-play-tri" aria-hidden="true">▶</span>
+              <span>BẮT ĐẦU HÀNH TRÌNH</span>
+            </button>
+            <button type="button" class="btn-secondary hidden" id="btn-resume-game">
+              TIẾP TỤC HÀNH TRÌNH
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="intro-bottom-note">
+        <span class="brand-footnote-pill" id="intro-footnote"></span>
+      </div>
+    </section>
+
+    <!-- SCENE 02: HƯỚNG DẪN & PHÁC THẢO BỨC TRANH 8 MÀU — theo prototype 8.jpg & 23.jpg -->
+    <section id="scene-tutorial" class="screen-overlay screen-tutorial hidden" aria-label="Hướng dẫn cách chơi">
+      <div class="proto-topbar">
+        <div class="proto-topbar-left">
+          <div id="tutorial-logo"></div>
+          <div class="proto-brand-text">
+            <span class="proto-title">TÔ MÀU NGÀY MAI</span>
+            <span class="proto-sub">Vững vàng điểm tựa – Vẽ đời như ý</span>
+          </div>
+        </div>
+        <div class="proto-ribbon-pill">HƯỚNG DẪN CÁCH CHƠI</div>
+        <div class="proto-topbar-right">
+          <button type="button" class="icon-btn icon-btn-cream js-mute-toggle" aria-label="Bật hoặc tắt âm thanh"></button>
+        </div>
+      </div>
+
+      <div class="tutorial-card paper-card">
+        <div class="tutorial-header">
+          <div id="tutorial-geni" class="tutorial-geni"></div>
+          <div class="speech-bubble">
+            <h2 class="section-title">CÙNG GENI TÔ MÀU 8 GAM SẮC!</h2>
+            <p id="tutorial-lead" class="tutorial-lead"></p>
+          </div>
+        </div>
+
+        <div class="tutorial-body">
+          <div class="easel-frame">
+            <div class="lineart-preview-wrap">
+              <canvas id="lineart-preview-canvas" width="960" height="540" aria-label="Bức tranh Ngày Mai chờ bạn mở khóa đủ 8 gam màu"></canvas>
+            </div>
+            <div class="easel-legend" id="tutorial-color-legend"></div>
+          </div>
+
+          <div class="tutorial-steps-col">
+            <div id="tutorial-steps-grid" class="tutorial-steps-grid"></div>
+            <div class="modal-actions tutorial-cta">
+              <button type="button" class="btn-primary btn-glossy btn-lg" id="btn-launch-runner">
+                XUẤT PHÁT →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 04 & 05: MODAL TRẠM KIỂM SOÁT & TRAO THƯỞNG -->
+    <div id="modal-overlay" class="modal-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true">
+      <div id="modal-content" class="modal-card paper-card"></div>
+    </div>
+
+    <!-- POPUP CHÚC MỪNG CỦA MASCOT GENI SAU MỖI TRẠM -->
+    <div id="praise-overlay" class="praise-overlay hidden" aria-hidden="true" role="status" aria-live="polite">
+      <div class="praise-confetti" id="praise-confetti" aria-hidden="true"></div>
+      <div class="praise-card">
+        <div class="praise-speech-bubble">
+          <div id="praise-badge" class="praise-badge">VƯỢT TRẠM 01/08</div>
+          <div id="praise-text" class="praise-text">Tuyệt vời!</div>
+          <div id="praise-sub" class="praise-sub">Đã mở khóa sắc màu mới!</div>
+        </div>
+        <div id="praise-geni" class="praise-geni"></div>
+        <button type="button" class="btn-primary btn-glossy" id="btn-praise-next">
+          CHẠY TIẾP →
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL TẠM DỪNG -->
+    <div id="pause-overlay" class="modal-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true">
+      <div class="modal-card paper-card pause-card">
+        <div id="pause-geni" class="pause-geni"></div>
+        <h2 class="section-title">ĐANG TẠM DỪNG</h2>
+        <p class="station-lead">Geni đang nghỉ ngơi chờ bạn. Tiến trình và Hộp màu của bạn vẫn được lưu nguyên vẹn!</p>
+        <div class="pause-actions">
+          <button type="button" class="btn-primary btn-glossy" id="btn-resume-pause">TIẾP TỤC CHẠY</button>
+          <button type="button" class="btn-secondary" id="btn-restart-from-pause">CHƠI LẠI TỪ ĐẦU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCENE 06: NGÃ BA TƯƠNG LAI (FINAL CHOICE) — theo prototype 11.jpg -->
+    <section id="scene-final-choice" class="screen-overlay screen-final-choice hidden" aria-label="Ngã ba tương lai">
+      <div class="proto-topbar">
+        <div class="proto-topbar-left">
+          <div id="final-logo"></div>
+          <div class="proto-brand-text">
+            <span class="proto-title">TÔ MÀU NGÀY MAI</span>
+            <span class="proto-sub">Vững vàng điểm tựa – Vẽ đời như ý</span>
+          </div>
+        </div>
+        <div class="proto-ribbon-pill">HOÀN THÀNH 8/8 TRẠM</div>
+        <div class="proto-topbar-right">
+          <button type="button" class="icon-btn icon-btn-cream js-mute-toggle" aria-label="Bật hoặc tắt âm thanh"></button>
+        </div>
+      </div>
+
+      <div class="final-layout">
+        <div class="final-art-col">
+          <div class="easel-stand-wrap">
+            <div class="easel-frame">
+              <canvas id="final-easel-canvas" width="960" height="540" aria-label="Bức tranh 8 gam màu của bạn"></canvas>
+            </div>
+            <div class="palette-tray-mini" id="final-palette-tray"></div>
+          </div>
+          <div id="final-geni-hero" class="final-geni-hero"></div>
+        </div>
+
+        <div class="final-choice-panel paper-card">
+          <h2 class="section-title">CHỌN GAM MÀU CHỦ ĐẠO CHO NGÀY MAI</h2>
+          <p id="final-lead" class="station-lead"></p>
+          <p id="final-question" class="station-question"></p>
+
+          <div id="final-gates-grid" class="final-gates-list"></div>
+
+          <p class="final-hint-note">Lựa chọn này đổi khung &amp; lời nhắn kết quả, giữ nguyên 8 chi tiết màu bạn đã tô.</p>
+
+          <div id="final-feedback-box" class="final-feedback-box hidden">
+            <div id="final-geni-avatar"></div>
+            <div>
+              <p id="final-feedback-text" class="feedback-text"></p>
+              <button type="button" class="btn-primary btn-glossy" id="btn-go-reveal">
+                XEM KẾT QUẢ &amp; THÔNG ĐIỆP →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 07: HOẠT HỌA GHÉP TRANH 7 BƯỚC (REVEAL) -->
+    <section id="scene-reveal" class="screen-overlay screen-reveal hidden" aria-label="Mở bức tranh ngày mai">
+      <div class="paper-card reveal-card">
+        <div class="station-pill" id="reveal-step-pill">BƯỚC 1/7</div>
+        <p id="reveal-caption" class="reveal-caption">Hộp màu 8/8 đã sẵn sàng tỏa sáng!</p>
+        <div class="reveal-canvas-wrap easel-frame">
+          <canvas id="reveal-canvas" width="960" height="540" aria-label="Hoạt họa tô màu Bức Tranh Ngày Mai"></canvas>
+        </div>
+        <div class="reveal-progress-bar">
+          <div id="reveal-progress-fill" class="reveal-progress-fill"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-primary btn-glossy hidden" id="btn-go-result">
+            XEM KẾT QUẢ &amp; THÔNG ĐIỆP →
+          </button>
+          <button type="button" class="btn-secondary" id="btn-skip-reveal">
+            Bỏ qua hoạt họa
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 08: KẾT QUẢ, BỨC TRANH HOÀN CHỈNH & CTA — theo prototype 1.jpg, 10.jpg, 24.jpg -->
+    <section id="scene-result" class="screen-overlay screen-result hidden" aria-label="Màn hình kết quả">
+      <div class="proto-topbar">
+        <div class="proto-topbar-left">
+          <div id="result-logo"></div>
+          <div class="proto-brand-text">
+            <span class="proto-title">TÔ MÀU NGÀY MAI</span>
+            <span class="proto-sub">Vững vàng điểm tựa – Vẽ đời như ý</span>
+          </div>
+        </div>
+        <div class="proto-ribbon-pill ribbon-gold">🎉 CHÚC MỪNG BẠN ĐÃ HOÀN THÀNH HÀNH TRÌNH!</div>
+        <div class="proto-topbar-right">
+          <button type="button" class="icon-btn icon-btn-cream js-mute-toggle" aria-label="Bật hoặc tắt âm thanh"></button>
+        </div>
+      </div>
+
+      <div class="result-stage-layout">
+        <!-- Cột trái: Giá vẽ gỗ + Bức tranh hoàn chỉnh + Hộp 8 màu + Geni ăn mừng -->
+        <div class="result-art-stage">
+          <div class="easel-frame easel-hero">
+            <canvas id="result-canvas" width="960" height="540" aria-label="Bức Tranh Ngày Mai hoàn chỉnh của bạn"></canvas>
+            <div class="result-palette-tray">
+              <div id="result-swatches" class="result-swatches" aria-label="Bảng 8 màu đã thu thập"></div>
+              <div class="result-badge" id="result-progress-badge">ĐÃ MỞ KHÓA 8/8 GAM MÀU</div>
+            </div>
+          </div>
+          <div class="result-geni-wrap">
+            <div id="result-geni" class="result-geni"></div>
+          </div>
+        </div>
+
+        <!-- Cột phải: Thông điệp + Đổi khung nhanh + Thẻ lật 3D + Nút CTA -->
+        <div class="result-info-panel paper-card">
+          <h2 class="result-title" id="result-main-title">VỮNG VÀNG ĐIỂM TỰA – VẼ ĐỜI NHƯ Ý</h2>
+
+          <div class="result-copy-box">
+            <p id="result-lead-copy"></p>
+            <p id="result-closing-copy"></p>
+          </div>
+
+          <div class="vita-summary-chip">
+            <div class="vita-summary-icon">❤</div>
+            <div class="vita-summary-text">
+              <strong>VITA – SỨC KHỎE NHƯ Ý</strong>
+              <span>Bảo hiểm sức khỏe cá nhân bán kèm • Nội trú • Ngoại trú • Nha khoa • Thai sản</span>
+            </div>
+          </div>
+
+          <!-- Đổi nhanh 3 khung màu chủ đạo (theo prototype 10.jpg) -->
+          <div class="frame-switch-row">
+            <span class="frame-switch-label">Đổi nhanh khung màu:</span>
+            <div id="result-frame-switch" class="frame-switch-pills"></div>
+          </div>
+
+          <!-- Thẻ lật 3D thông điệp cá nhân hóa -->
+          <div class="flip-card-wrap">
+            <button type="button" id="result-flip-card" class="result-flip-card" aria-pressed="false" aria-label="Lật thẻ xem thông điệp tương lai">
+              <div class="result-flip-inner">
+                <div class="result-flip-face result-flip-front" id="flip-front">
+                  <span class="flip-chip">HƯỚNG ĐI ĐÃ CHỌN</span>
+                  <div class="flip-front-row">
+                    <div id="flip-gate-art"></div>
+                    <div class="flip-front-meta">
+                      <div class="flip-front-title" id="flip-front-title"></div>
+                      <div class="flip-tap-hint">Chạm để lật thẻ thông điệp ↻</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="result-flip-face result-flip-back" id="flip-back">
+                  <span class="flip-chip">THÔNG ĐIỆP DÀNH CHO BẠN</span>
+                  <p class="flip-back-message" id="flip-back-message"></p>
+                  <span class="flip-tagline" id="flip-tagline"></span>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <div class="result-cta-group">
+            <a id="cta-primary" class="btn-primary btn-glossy btn-lg" target="_blank" rel="noopener noreferrer">
+              👉 KHÁM PHÁ VITA – SỨC KHỎE NHƯ Ý
+            </a>
+            <div class="result-cta-secondary">
+              <button type="button" class="btn-gold" id="cta-download">
+                ⬇ TẢI BỨC TRANH CỦA TÔI
+              </button>
+              <button type="button" class="btn-sky" id="cta-share">
+                ↗ CHIA SẺ HÀNH TRÌNH
+              </button>
+            </div>
+          </div>
+
+          <div class="result-footer">
+            <span class="brand-footnote" id="result-footnote"></span>
+            <button type="button" class="btn-link" id="btn-play-again">Chơi lại hành trình</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Thông báo nổi (toast) khi sao chép liên kết chia sẻ hoặc tải ảnh -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </main>
+
+  <!-- Tải dữ liệu và module theo đúng thứ tự (tương thích cả file:// lẫn HTTP server) -->
+  <script src="data/config.js"></script>
+  <script src="data/stations.js"></script>
+  <script src="game/state.js"></script>
+  <script src="game/audio.js"></script>
+  <script src="ui/svgArt.js"></script>
+  <script src="ui/canvasComposer.js"></script>
+  <script src="ui/modals.js"></script>
+  <script src="game/nativeRunner.js"></script>
+  <script src="game/main.js"></script>
+</body>
+</html>
